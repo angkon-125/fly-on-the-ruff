@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import FlightMap from '@/components/FlightMap';
 import { FlightData } from '@/types/flight';
 import { Loader2 } from 'lucide-react';
@@ -10,9 +10,9 @@ export default function TrackPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchFlights = async () => {
+  const fetchFlights = useCallback(async () => {
     try {
-      const response = await fetch('/api/flight/all'); // I'll need to create this route or update the existing one
+      const response = await fetch('/api/flight/all');
       if (!response.ok) throw new Error('Failed to fetch flights');
       const data = await response.json();
       setFlights(data.data || []);
@@ -23,13 +23,24 @@ export default function TrackPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchFlights();
-    const interval = setInterval(fetchFlights, 15000); // Refresh every 15 seconds
-    return () => clearInterval(interval);
-  }, []);
+    let isMounted = true;
+
+    const performFetch = async () => {
+      if (!isMounted) return;
+      await fetchFlights();
+    };
+
+    performFetch();
+    const interval = setInterval(fetchFlights, 15000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [fetchFlights]);
 
   if (loading && flights.length === 0) {
     return (

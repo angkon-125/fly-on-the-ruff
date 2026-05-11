@@ -50,6 +50,7 @@ export default function AircraftInfoPopup({ flight, onClose }: AircraftInfoPopup
           </div>
           <button
             onClick={onClose}
+            aria-label="Close popup"
             className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
           >
             <X className="h-4 w-4" />

@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchHistoryItem } from '@/types/flight';
-import { Clock, MapPin, Gauge, Navigation, Globe, Plane, ExternalLink } from 'lucide-react';
+import { Clock, MapPin, Gauge, Plane, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
 interface DashboardTableProps {

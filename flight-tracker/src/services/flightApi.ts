@@ -1,156 +1,272 @@
 /**
  * Modular Flight API Service
- *
- * Currently uses OpenSky Network.
- * To swap providers, implement the FlightProvider interface
- * and change the provider in getFlightApiService().
+ * OpenSky Provider
  */
 
-import { FlightData, FlightProvider, AircraftMetadata } from '@/types/flight';
+import {
+  FlightData,
+  FlightProvider,
+  AircraftMetadata,
+} from '@/types/flight';
 
-// ─── OpenSky Network Provider ──────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// OpenSky Provider
+// ─────────────────────────────────────────────────────────────
+
 class OpenSkyProvider implements FlightProvider {
   name = 'OpenSky Network';
+
   private baseUrl = 'https://opensky-network.org/api';
-  private auth: string | null = null;
+
+  private username?: string;
+  private password?: string;
 
   constructor() {
-    const username = process.env.OPENSKY_USERNAME;
-    const password = process.env.OPENSKY_PASSWORD;
-
-    if (username && password) {
-      this.auth =
-        'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
-    }
+    this.username = process.env.OPENSKY_USERNAME;
+    this.password = process.env.OPENSKY_PASSWORD;
   }
 
-  private async fetchOpenSky(endpoint: string): Promise<any> {
-    const headers: HeadersInit = {};
-    if (this.auth) {
-      headers['Authorization'] = this.auth;
-    }
+  // ───────────────────────────────────────────────────────────
+  // Generic Fetch
+  // ───────────────────────────────────────────────────────────
 
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
-      headers,
-      next: { revalidate: 15 },
-    });
+  private async fetchOpenSky(endpoint: string): Promise<unknown> {
+    const controller = new AbortController();
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        throw new Error('API rate limit exceeded. Please wait before trying again.');
-      }
-      throw new Error(`OpenSky API error: ${response.status} ${response.statusText}`);
-    }
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 10000);
 
-    return response.json();
-  }
-
-  private async fetchAircraftMetadata(icao24: string): Promise<AircraftMetadata | null> {
     try {
-      const data = await this.fetchOpenSky(`/metadata/aircraft/icao/${icao24.toLowerCase()}`);
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+      };
+
+      // Basic Auth
+      if (this.username && this.password) {
+        headers.Authorization =
+          'Basic ' +
+          Buffer.from(
+            `${this.username}:${this.password}`
+          ).toString('base64');
+      }
+
+      const response = await fetch(
+        `${this.baseUrl}${endpoint}`,
+        {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+          cache: 'no-store',
+        }
+      );
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        switch (response.status) {
+          case 401:
+            throw new Error('Invalid OpenSky credentials');
+
+          case 429:
+            throw new Error(
+              'OpenSky rate limit exceeded'
+            );
+
+          case 503:
+            throw new Error(
+              'OpenSky service unavailable'
+            );
+
+          default:
+            throw new Error(
+              `OpenSky API Error: ${response.status}`
+            );
+        }
+      }
+
+      return await response.json();
+    } catch (error) {
+      clearTimeout(timeout);
+
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new Error('OpenSky request timeout');
+      }
+
+      throw error;
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Aircraft Metadata
+  // ───────────────────────────────────────────────────────────
+
+  private async fetchAircraftMetadata(
+    icao24: string
+  ): Promise<AircraftMetadata | null> {
+    try {
+      // NOTE:
+      // OpenSky metadata endpoint is unstable/not public in some deployments
+      // You can replace this later with another provider
+
+      const data = await this.fetchOpenSky(
+        `/metadata/aircraft/icao/${icao24.toLowerCase()}`
+      );
+
       if (!data) return null;
+
       return data as AircraftMetadata;
     } catch {
-      // Metadata may not be available for all aircraft
       return null;
     }
   }
 
-  private buildAircraftModel(meta: AircraftMetadata | null): string | null {
+  private buildAircraftModel(
+    meta: AircraftMetadata | null
+  ): string | null {
     if (!meta) return null;
-    const parts: string[] = [];
-    if (meta.manufacturerName) parts.push(meta.manufacturerName);
-    if (meta.model) parts.push(meta.model);
-    if (parts.length > 0) return parts.join(' ');
-    if (meta.typeCode) return meta.typeCode;
-    if (meta.categoryDescription) return meta.categoryDescription;
-    return null;
+
+    const manufacturer = meta.manufacturerName ?? '';
+    const model = meta.model ?? '';
+
+    const combined = `${manufacturer} ${model}`.trim();
+
+    if (combined) return combined;
+
+    return (
+      meta.typeCode ??
+      meta.categoryDescription ??
+      null
+    );
   }
 
-  private mapState(state: any[]): FlightData {
+  // ───────────────────────────────────────────────────────────
+  // State Mapper
+  // ───────────────────────────────────────────────────────────
+
+  private mapState(state: (string | number | boolean | null | number[])[]): FlightData {
     return {
-      icao24: state[0],
-      callsign: state[1]?.trim() || null,
-      originCountry: state[2],
-      timePosition: state[3],
-      lastContact: state[4],
-      longitude: state[5],
-      latitude: state[6],
-      baroAltitude: state[7],
-      onGround: state[8],
-      velocity: state[9],
-      trueTrack: state[10],
-      verticalRate: state[11],
-      sensors: state[12],
-      geoAltitude: state[13],
-      squawk: state[14],
-      spi: state[15],
-      positionSource: state[16],
+      icao24: (state?.[0] as string) ?? '',
+      callsign: (state?.[1] as string)?.trim() || null,
+      originCountry: (state?.[2] as string) ?? '',
+      timePosition: (state?.[3] as number) ?? null,
+      lastContact: (state?.[4] as number) ?? 0,
+      longitude: (state?.[5] as number) ?? null,
+      latitude: (state?.[6] as number) ?? null,
+      baroAltitude: (state?.[7] as number) ?? null,
+      onGround: (state?.[8] as boolean) ?? false,
+      velocity: (state?.[9] as number) ?? null,
+      trueTrack: (state?.[10] as number) ?? null,
+      verticalRate: (state?.[11] as number) ?? null,
+      sensors: (state?.[12] as number[]) ?? null,
+      geoAltitude: (state?.[13] as number) ?? null,
+      squawk: (state?.[14] as string) ?? null,
+      spi: (state?.[15] as boolean) ?? false,
+      positionSource: (state?.[16] as number) ?? 0,
+
       aircraftModel: null,
-      dataSource: 'OpenSky Network',
+      dataSource: this.name,
     };
   }
 
-  async searchFlight(query: string): Promise<FlightData | null> {
+  // ───────────────────────────────────────────────────────────
+  // Search Flight
+  // ───────────────────────────────────────────────────────────
+
+  async searchFlight(
+    query: string
+  ): Promise<FlightData | null> {
     return this.getFlightByCallsign(query);
   }
 
-  async getFlightByCallsign(callsign: string): Promise<FlightData | null> {
-    const data = await this.fetchOpenSky('/states/all');
-    if (!data?.states) return null;
+  // ───────────────────────────────────────────────────────────
+  // Get Single Flight
+  // ───────────────────────────────────────────────────────────
 
-    const normalized = callsign.toUpperCase().trim();
+  async getFlightByCallsign(
+    callsign: string
+  ): Promise<FlightData | null> {
+    const data = (await this.fetchOpenSky(
+      '/states/all'
+    )) as { states: (string | number | boolean | null | number[])[][] | null };
 
-    // Search by callsign first, then by ICAO24 transponder code
+    if (!data?.states || !Array.isArray(data.states)) {
+      return null;
+    }
+
+    const normalized = callsign
+      .trim()
+      .toUpperCase();
+
     const state = data.states.find(
-      (s: any[]) =>
-        s[1]?.trim().toUpperCase() === normalized ||
-        s[1]?.trim().toUpperCase().startsWith(normalized) ||
-        s[0].toUpperCase() === normalized
+      (s: (string | number | boolean | null | number[])[]) => {
+        const cs = (s?.[1] as string)?.trim()?.toUpperCase();
+        const icao = (s?.[0] as string)?.toUpperCase();
+
+        return (
+          cs === normalized ||
+          cs?.startsWith(normalized) ||
+          icao === normalized
+        );
+      }
     );
 
     if (!state) return null;
 
     const flight = this.mapState(state);
 
-    // Fetch aircraft metadata in background
+    // Fetch metadata
     try {
-      const meta = await this.fetchAircraftMetadata(flight.icao24);
-      flight.aircraftModel = this.buildAircraftModel(meta);
+      const metadata =
+        await this.fetchAircraftMetadata(
+          flight.icao24
+        );
+
+      flight.aircraftModel =
+        this.buildAircraftModel(metadata);
     } catch {
-      // Keep aircraftModel as null if metadata fetch fails
+      // Ignore metadata errors
     }
 
     return flight;
   }
 
+  // ───────────────────────────────────────────────────────────
+  // Get All Flights
+  // ───────────────────────────────────────────────────────────
+
   async getAllFlights(): Promise<FlightData[]> {
-    const data = await this.fetchOpenSky('/states/all');
-    if (!data?.states) return [];
+    const data = (await this.fetchOpenSky(
+      '/states/all'
+    )) as { states: (string | number | boolean | null | number[])[][] | null };
 
-    const flights = data.states
-      .filter((s: any[]) => s[5] !== null && s[6] !== null)
-      .slice(0, 500) // Limit to prevent overloading the map
-      .map((s: any[]) => this.mapState(s));
+    if (!data?.states || !Array.isArray(data.states)) {
+      return [];
+    }
 
-    // Note: aircraftModel is not fetched for bulk getAllFlights to avoid rate limits
-    // Individual track page fetches metadata per aircraft
-    return flights;
+    return data.states
+      .filter(
+        (s: (string | number | boolean | null | number[])[]) =>
+          s?.[5] !== null &&
+          s?.[6] !== null
+      )
+      .slice(0, 500)
+      .map((s: (string | number | boolean | null | number[])[]) =>
+        this.mapState(s)
+      );
   }
 }
 
-// ─── Stub Providers (for future swap) ──────────────────────────────
-// class AviationstackProvider implements FlightProvider { ... }
-// class FlightAwareProvider implements FlightProvider { ... }
-// class ADSBExchangeProvider implements FlightProvider { ... }
+// ─────────────────────────────────────────────────────────────
+// Singleton Factory
+// ─────────────────────────────────────────────────────────────
 
-// ─── Singleton Factory ─────────────────────────────────────────────
 let provider: FlightProvider | null = null;
 
 export function getFlightApiService(): FlightProvider {
   if (!provider) {
-    // Swap this line to change provider
     provider = new OpenSkyProvider();
   }
+
   return provider;
 }

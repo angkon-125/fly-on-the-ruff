@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Radar } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 interface LoadingStateProps {
   message?: string;

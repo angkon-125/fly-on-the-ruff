@@ -17,6 +17,26 @@ export interface FlightData {
   squawk: string | null;
   spi: boolean;
   positionSource: number;
+  aircraftModel: string | null;
+  dataSource: string | null;
+}
+
+export interface AircraftMetadata {
+  icao24: string;
+  registration: string | null;
+  manufacturerName: string | null;
+  manufacturerIcao: string | null;
+  model: string | null;
+  typeCode: string | null;
+  serialNumber: string | null;
+  lineNumber: string | null;
+  icaoAircraftClass: string | null;
+  operator: string | null;
+  operatorCallsign: string | null;
+  operatorIcao: string | null;
+  operatorIata: string | null;
+  owner: string | null;
+  categoryDescription: string | null;
 }
 
 // ─── OpenSky API Response ──────────────────────────────────────────
@@ -54,6 +74,7 @@ export interface SearchHistoryItem {
   lastKnownSpeed: number | null;
   lastKnownHeading: number | null;
   originCountry: string | null;
+  aircraftModel: string | null;
 }
 
 // ─── API Response Wrapper ──────────────────────────────────────────
