@@ -6,10 +6,11 @@ import { Search, Plane, Loader2 } from 'lucide-react';
 
 interface FlightSearchFormProps {
   compact?: boolean;
+  initialQuery?: string;
 }
 
-export default function FlightSearchForm({ compact = false }: FlightSearchFormProps) {
-  const [query, setQuery] = useState('');
+export default function FlightSearchForm({ compact = false, initialQuery = '' }: FlightSearchFormProps) {
+  const [query, setQuery] = useState(initialQuery);
   const [isSearching, setIsSearching] = useState(false);
   const router = useRouter();
 

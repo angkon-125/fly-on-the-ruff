@@ -2,12 +2,16 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
-import CesiumFlightMap from '@/components/CesiumFlightMap';
+import dynamic from 'next/dynamic';
 import FlightInfoCard from '@/components/FlightInfoCard';
 import LoadingState from '@/components/LoadingState';
 import ErrorState from '@/components/ErrorState';
 import FlightSearchForm from '@/components/FlightSearchForm';
 import { FlightData } from '@/types/flight';
+
+const CesiumFlightMap = dynamic(() => import('@/components/CesiumFlightMap'), {
+  ssr: false,
+});
 
 const REFRESH_INTERVAL = 15000;
 

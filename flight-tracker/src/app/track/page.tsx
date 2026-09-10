@@ -1,9 +1,18 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import FlightMap from '@/components/FlightMap';
+import dynamic from 'next/dynamic';
 import { FlightData } from '@/types/flight';
 import { Loader2 } from 'lucide-react';
+
+const CesiumFlightMap = dynamic(() => import('@/components/CesiumFlightMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center bg-zinc-50">
+      <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
+    </div>
+  ),
+});
 
 export default function TrackPage() {
   const [flights, setFlights] = useState<FlightData[]>([]);
@@ -68,7 +77,7 @@ export default function TrackPage() {
         </div>
       </div>
 
-      <FlightMap flights={flights} />
+      <CesiumFlightMap flights={flights} centerOnFlight={false} />
     </div>
   );
 }

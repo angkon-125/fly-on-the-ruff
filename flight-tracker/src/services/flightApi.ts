@@ -9,9 +9,9 @@ import {
   AircraftMetadata,
 } from '@/types/flight';
 
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // OpenSky Provider
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 
 class OpenSkyProvider implements FlightProvider {
   name = 'OpenSky Network';
@@ -26,9 +26,9 @@ class OpenSkyProvider implements FlightProvider {
     this.password = process.env.OPENSKY_PASSWORD;
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // Generic Fetch
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
   private async fetchOpenSky(endpoint: string): Promise<unknown> {
     const controller = new AbortController();
@@ -97,9 +97,9 @@ class OpenSkyProvider implements FlightProvider {
     }
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // Aircraft Metadata
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
   private async fetchAircraftMetadata(
     icao24: string
@@ -140,11 +140,11 @@ class OpenSkyProvider implements FlightProvider {
     );
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // State Mapper
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
-  private mapState(state: (string | number | boolean | null | number[])[]): FlightData {
+  private mapState(state: unknown[]): FlightData {
     return {
       icao24: (state?.[0] as string) ?? '',
       callsign: (state?.[1] as string)?.trim() || null,
@@ -169,9 +169,9 @@ class OpenSkyProvider implements FlightProvider {
     };
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // Search Flight
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
   async searchFlight(
     query: string
@@ -179,9 +179,9 @@ class OpenSkyProvider implements FlightProvider {
     return this.getFlightByCallsign(query);
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // Get Single Flight
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
   async getFlightByCallsign(
     callsign: string
@@ -231,9 +231,9 @@ class OpenSkyProvider implements FlightProvider {
     return flight;
   }
 
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
   // Get All Flights
-  // ───────────────────────────────────────────────────────────
+  // -----------------------------------------------------------
 
   async getAllFlights(): Promise<FlightData[]> {
     const data = (await this.fetchOpenSky(
@@ -257,9 +257,9 @@ class OpenSkyProvider implements FlightProvider {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // Singleton Factory
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 
 let provider: FlightProvider | null = null;
 
